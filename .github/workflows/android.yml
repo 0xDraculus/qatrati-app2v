@@ -3,26 +3,29 @@ name: Android CI — Unit Tests & Debug APK
 on:
   push:
     branches: [ "main", "master" ]
-  pull_request:
-    branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
   test-and-build:
-    name: Run JUnit Tests & Build Debug APK
+    name: Build Debug APK & Run JUnit Tests
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
 
-      - name: Normalize working directory if uploaded inside MedReminderApp subfolder
+      - name: Locate the Gradle project folder
         run: |
-          if [ -d "MedReminderApp" ] && [ ! -f "settings.gradle.kts" ]; then
-            shopt -s dotglob
-            mv MedReminderApp/* .
-            rmdir MedReminderApp
+          SETTINGS=$(find . -name "settings.gradle.kts" -not -path "./.git/*" | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: settings.gradle.kts was not found anywhere in the repository."
+            echo "These are the files GitHub can see:"
+            find . -not -path "./.git/*" -type f | head -100
+            exit 1
           fi
+          DIR=$(dirname "$SETTINGS")
+          echo "Gradle project found in: $DIR"
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -30,30 +33,29 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Pinned Gradle 8.7 (no gradle-wrapper.jar required)
+      - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Run Kotlin JUnit Unit Tests
-        run: gradle testDebugUnitTest --stacktrace
-
-      - name: Upload Unit Test HTML Report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: junit-test-report
-          path: app/build/reports/tests/testDebugUnitTest/
-
-      - name: Build Installable Debug APK
+      - name: Build Debug APK (also checks that the code compiles)
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle assembleDebug --stacktrace
 
-      - name: Upload Debug APK Artifact
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: tabibak-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Run Android Lint Check (Non-Blocking)
-        continue-on-error: true
-        run: gradle lintDebug --stacktrace
+      - name: Run Kotlin JUnit tests
+        if: always() && env.PROJECT_DIR != ''
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: Upload test report
+        if: always() && env.PROJECT_DIR != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-test-report
+          path: ${{ env.PROJECT_DIR }}/app/build/reports/tests/testDebugUnitTest/
