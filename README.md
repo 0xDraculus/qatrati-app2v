@@ -15,6 +15,6 @@ This repository preserves a [GitHub Actions workflow](.github/workflows/android.
 | Test | `gradle testDebugUnitTest` and the HTML test report |
 | Collect artifacts | `tabibak-debug-apk` and `junit-test-report` when available |
 
-The workflow accepts manual runs and pushes to `main` or `master`. The separate React Native implementation lives in `qatrati-app` and uses Expo's native build tools.
+The workflow accepts manual runs and pushes to `main` or `master`. The [React Native application](https://github.com/0xDraculus/qatrati-app) uses Expo's native build tools and has its own [Android workflow](https://github.com/0xDraculus/qatrati-app/blob/main/.github/workflows/build-apk.yml).
 
 [Qatrati project guide](https://github.com/0xDraculus/qatrati-app2)
